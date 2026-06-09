@@ -135,6 +135,7 @@ export const Canvas = () => {
             key={instance.id}
             instance={instance}
             isSelected={instance.id === selectedInstanceId}
+            snapToGrid={snapToGrid}
           />
         ))}
       </AnimatePresence>

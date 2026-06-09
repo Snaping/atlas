@@ -18,15 +18,28 @@ export const ComponentPreview = memo(function ComponentPreview({
 
     component.styleProperties.forEach((prop) => {
       const value = styleOverrides[prop.name] ?? prop.defaultValue;
-      const cssKey = prop.cssVar || prop.name;
+
+      // Skip hover-only properties (cannot be applied via inline style)
+      if (prop.name === 'hoverBackgroundColor') return;
+
+      const setStyleValue = (key: string, val: unknown) => {
+        (style as Record<string, unknown>)[key] = val;
+      };
 
       if (prop.type === 'color') {
-        (style as Record<string, unknown>)[cssKey] = value as string;
+        if (prop.name === 'paddingX' || prop.name === 'paddingY') return;
+        setStyleValue(prop.name, value as string);
       } else if (prop.type === 'length' || prop.type === 'number') {
-        (style as Record<string, unknown>)[cssKey] = formatValueWithUnit(
-          value,
-          prop.unit
-        );
+        const formatted = formatValueWithUnit(value, prop.unit);
+        if (prop.name === 'paddingX') {
+          setStyleValue('paddingLeft', formatted);
+          setStyleValue('paddingRight', formatted);
+        } else if (prop.name === 'paddingY') {
+          setStyleValue('paddingTop', formatted);
+          setStyleValue('paddingBottom', formatted);
+        } else {
+          setStyleValue(prop.name, formatted);
+        }
       } else if (prop.type === 'select') {
         if (prop.name === 'boxShadow') {
           const shadowMap: Record<string, string> = {
@@ -39,7 +52,7 @@ export const ComponentPreview = memo(function ComponentPreview({
           };
           style.boxShadow = shadowMap[String(value)] || String(value);
         } else {
-          (style as Record<string, unknown>)[cssKey] = value as string;
+          setStyleValue(prop.name, value as string);
         }
       }
     });
@@ -54,8 +67,11 @@ export const ComponentPreview = memo(function ComponentPreview({
     if (name.includes('button')) {
       return (
         <button
-          style={computedStyle}
-          className="font-medium cursor-pointer border-0 hover:opacity-90 active:scale-[0.98] transition-transform"
+          style={{
+            ...computedStyle,
+            borderStyle: computedStyle.borderWidth ? 'solid' : 'none',
+          }}
+          className="font-medium cursor-pointer hover:opacity-90 active:scale-[0.98] transition-transform"
         >
           Button
         </button>
