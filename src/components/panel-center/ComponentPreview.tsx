@@ -7,26 +7,34 @@ interface ComponentPreviewProps {
   styleOverrides: StyleOverride;
 }
 
+/** Map non-standard property names to real CSS property names */
+const CSS_PROPERTY_MAP: Record<string, string | string[]> = {
+  paddingX: ['paddingLeft', 'paddingRight'],
+  paddingY: ['paddingTop', 'paddingBottom'],
+};
+
+/** Properties that cannot be expressed as inline styles */
+const SKIP_PROPERTIES = new Set(['hoverBackgroundColor']);
+
 export const ComponentPreview = memo(function ComponentPreview({
   component,
   styleOverrides,
 }: ComponentPreviewProps) {
   const getComputedStyle = (): React.CSSProperties => {
-    const style: React.CSSProperties = {
+    const style: Record<string, unknown> = {
       transition: 'all 0.2s ease',
     };
 
     component.styleProperties.forEach((prop) => {
-      const value = styleOverrides[prop.name] ?? prop.defaultValue;
-      const cssKey = prop.cssVar || prop.name;
+      if (SKIP_PROPERTIES.has(prop.name)) return;
 
+      const value = styleOverrides[prop.name] ?? prop.defaultValue;
+
+      let cssValue: string | number;
       if (prop.type === 'color') {
-        (style as Record<string, unknown>)[cssKey] = value as string;
+        cssValue = value as string;
       } else if (prop.type === 'length' || prop.type === 'number') {
-        (style as Record<string, unknown>)[cssKey] = formatValueWithUnit(
-          value,
-          prop.unit
-        );
+        cssValue = formatValueWithUnit(value, prop.unit);
       } else if (prop.type === 'select') {
         if (prop.name === 'boxShadow') {
           const shadowMap: Record<string, string> = {
@@ -37,25 +45,45 @@ export const ComponentPreview = memo(function ComponentPreview({
             xl: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
             '2xl': '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
           };
-          style.boxShadow = shadowMap[String(value)] || String(value);
+          cssValue = shadowMap[String(value)] || String(value);
         } else {
-          (style as Record<string, unknown>)[cssKey] = value as string;
+          cssValue = value as string;
         }
+      } else {
+        cssValue = value as string;
+      }
+
+      const mapped = CSS_PROPERTY_MAP[prop.name];
+      if (mapped) {
+        // Apply to multiple CSS properties (e.g., paddingX → paddingLeft + paddingRight)
+        const targets = Array.isArray(mapped) ? mapped : [mapped];
+        targets.forEach((cssKey) => {
+          style[cssKey] = cssValue;
+        });
+      } else {
+        // prop.name is already a valid camelCase React style key
+        style[prop.name] = cssValue;
       }
     });
 
-    return style;
+    return style as React.CSSProperties;
   };
 
   const renderComponent = () => {
     const computedStyle = getComputedStyle();
     const name = component.name.toLowerCase();
 
+    // Helper: add borderStyle when borderWidth is present
+    const withBorder = (style: React.CSSProperties): React.CSSProperties => ({
+      ...style,
+      borderStyle: style.borderWidth ? 'solid' : 'none',
+    });
+
     if (name.includes('button')) {
       return (
         <button
-          style={computedStyle}
-          className="font-medium cursor-pointer border-0 hover:opacity-90 active:scale-[0.98] transition-transform"
+          style={withBorder(computedStyle)}
+          className="font-medium cursor-pointer hover:opacity-90 active:scale-[0.98]"
         >
           Button
         </button>
@@ -65,10 +93,7 @@ export const ComponentPreview = memo(function ComponentPreview({
     if (name.includes('card')) {
       return (
         <div
-          style={{
-            ...computedStyle,
-            borderStyle: computedStyle.borderWidth ? 'solid' : 'none',
-          }}
+          style={withBorder(computedStyle)}
           className="overflow-hidden"
         >
           <div style={{ fontWeight: 600, marginBottom: 8, fontSize: 14 }}>
@@ -114,10 +139,7 @@ export const ComponentPreview = memo(function ComponentPreview({
     if (name.includes('modal')) {
       return (
         <div
-          style={{
-            ...computedStyle,
-            borderStyle: computedStyle.borderWidth ? 'solid' : 'none',
-          }}
+          style={withBorder(computedStyle)}
           className="overflow-hidden"
         >
           <div style={{ fontWeight: 600, marginBottom: 12, fontSize: 16 }}>

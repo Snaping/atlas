@@ -27,7 +27,7 @@ export const Canvas = () => {
     const canvasRect = canvasRef.current?.getBoundingClientRect();
     if (!canvasRect) return;
 
-    let position = getDropPosition(e, canvasRect);
+    let position = getDropPosition(e, canvasRect, canvasRef.current ?? undefined);
     if (snapToGrid) {
       position = snapPositionToGrid(position, 20);
     }
@@ -135,6 +135,7 @@ export const Canvas = () => {
             key={instance.id}
             instance={instance}
             isSelected={instance.id === selectedInstanceId}
+            snapToGridEnabled={snapToGrid}
           />
         ))}
       </AnimatePresence>

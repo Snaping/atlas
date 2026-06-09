@@ -23,11 +23,14 @@ export const getDragData = (e: React.DragEvent): DragData | null => {
 
 export const getDropPosition = (
   e: React.DragEvent,
-  containerRect: DOMRect
+  containerRect: DOMRect,
+  container?: HTMLElement
 ): { x: number; y: number } => {
+  const scrollLeft = container?.scrollLeft ?? 0;
+  const scrollTop = container?.scrollTop ?? 0;
   return {
-    x: e.clientX - containerRect.left,
-    y: e.clientY - containerRect.top,
+    x: e.clientX - containerRect.left + scrollLeft,
+    y: e.clientY - containerRect.top + scrollTop,
   };
 };
 
